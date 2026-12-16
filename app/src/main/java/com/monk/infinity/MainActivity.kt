@@ -1,6 +1,7 @@
 package com.monk.infinity
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -63,7 +64,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun analyzePhoto(uri: Uri, onResult: (String) -> Unit) {
         try {
-            val image = InputImage.fromFilePath(this, uri)
+            // CameraX stores captures as file:// URIs; gallery images use content:// URIs.
+            val image = if (uri.scheme == "file") {
+                val bitmap = BitmapFactory.decodeFile(uri.path)
+                    ?: throw IllegalArgumentException("Не удалось декодировать фотографию")
+                InputImage.fromBitmap(bitmap, 0)
+            } else {
+                InputImage.fromFilePath(this, uri)
+            }
             val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
@@ -73,13 +81,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         .addOnSuccessListener { recognized ->
                             val objects = labels
                                 .sortedByDescending { it.confidence }
-                                .take(12)
+                                .take(20)
                                 .joinToString(", ") {
                                     "${it.text} (${(it.confidence * 100).toInt()}%)"
                                 }
                             val visibleText = recognized.text
                                 .trim()
-                                .take(2500)
+                                .take(10000)
 
                             val answer = buildString {
                                 append("Результат анализа фотографии.\n\n")
@@ -97,7 +105,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 } else {
                                     append("Читаемый текст на фотографии не найден.\n\n")
                                 }
-                                append("Это первичный анализ объектов и текста. Подробное понимание сцены, связей между предметами и свободные ответы по фото подключим вместе с мультимодальной моделью MONK VISION.")
+                                append("Распознавание объектов сейчас использует базовую модель ML Kit с более чем 400 общими категориями. Это не полный анализ сцены: модель может пропускать мелкие предметы и ошибаться. Текущий OCR-модуль распознаёт латинский шрифт; распознавание кириллицы и полноценное визуальное понимание подключим отдельными моделями MONK VISION.")
                             }
                             labeler.close()
                             recognizer.close()
