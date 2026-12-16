@@ -77,7 +77,7 @@ class LocalAiEngine(
             val activeConversation = conversation
                 ?: throw IllegalStateException("Сначала импортируй совместимую модель MONK.")
 
-            activeConversation.sendMessage(prompt).text
+            activeConversation.sendMessage(prompt).toString()
                 .ifBlank { "Модель не вернула текстовый ответ. Попробуй переформулировать вопрос." }
         }
     }
