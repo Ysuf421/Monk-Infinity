@@ -34,11 +34,13 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 @Composable
 fun CameraVisionScreen(
     onClose: () -> Unit,
-    onPhotoCaptured: (Uri) -> Unit
+    onPhotoCaptured: (Uri) -> Unit,
+    onLiveDescription: (String) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -63,6 +65,8 @@ fun CameraVisionScreen(
     val labeler = remember { ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS) }
     val isAnalyzingFrame = remember { AtomicBoolean(false) }
     val lastAnalysisAt = remember { AtomicLong(0L) }
+    val lastSpokenAt = remember { AtomicLong(0L) }
+    val lastSpokenSummary = remember { AtomicReference("") }
     var cameraMessage by remember { mutableStateOf("ЗАПУСК MONK VISION…") }
     var liveLabels by remember { mutableStateOf("Наведи камеру на объект — MONK будет распознавать его в реальном времени.") }
     var isCapturing by remember { mutableStateOf(false) }
@@ -89,6 +93,15 @@ fun CameraVisionScreen(
                                 .take(6)
                                 .joinToString("  •  ") { "${it.text} ${(it.confidence * 100).toInt()}%" }
                             liveLabels = if (summary.isBlank()) "Объекты пока не распознаны — измени угол или освещение." else summary
+                            val previous = lastSpokenSummary.get()
+                            val speechTime = System.currentTimeMillis()
+                            if (summary.isNotBlank() && summary != previous &&
+                                speechTime - lastSpokenAt.get() >= 5000L &&
+                                lastSpokenSummary.compareAndSet(previous, summary)
+                            ) {
+                                lastSpokenAt.set(speechTime)
+                                onLiveDescription(summary)
+                            }
                         }
                         .addOnFailureListener(executor) { error ->
                             liveLabels = "Ошибка анализа кадра: ${error.localizedMessage ?: "повтори попытку"}"
@@ -114,7 +127,7 @@ fun CameraVisionScreen(
                     imageCapture,
                     imageAnalysis
                 )
-                cameraMessage = "LIVE VISION • АНАЛИЗ КАЖДЫЕ ~0,85 СЕК"
+                cameraMessage = "LIVE VISION • КАДРЫ НЕ СОХРАНЯЮТСЯ • АНАЛИЗ ~0,85 СЕК"
             } catch (error: Exception) {
                 cameraMessage = "КАМЕРА НЕДОСТУПНА: ${error.localizedMessage ?: "ошибка запуска"}"
             }
@@ -153,7 +166,7 @@ fun CameraVisionScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("LIVE OBJECT DETECTION", color = Color(0xFF62DFFF), fontSize = 10.sp, letterSpacing = 1.5.sp)
+                        Text("LIVE VISION • БЕЗ ФОТО", color = Color(0xFF62DFFF), fontSize = 10.sp, letterSpacing = 1.5.sp)
                         Spacer(Modifier.height(7.dp))
                         Text(liveLabels, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
                     }
