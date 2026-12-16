@@ -384,7 +384,10 @@ private fun MonkInfinityScreen(
                 }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Button(
                     onClick = {
                         status = "СЛУШАЮ..."
@@ -411,6 +414,12 @@ private fun MonkInfinityScreen(
                     Text("ОТКРЫТЬ КАМЕРУ", letterSpacing = 1.3.sp)
                 }
                 Spacer(Modifier.height(8.dp))
+                Text(
+                    "Для локального ИИ выбери совместимый файл .litertlm (модель загружается отдельно от APK).",
+                    color = Color(0xFFAAA1C2),
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
                 OutlinedButton(
                     onClick = { modelLauncher.launch(arrayOf("*/*")) },
                     shape = RoundedCornerShape(24.dp),
