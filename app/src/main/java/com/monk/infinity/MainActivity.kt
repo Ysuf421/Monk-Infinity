@@ -113,6 +113,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 onSpeak = { text ->
                     speakLongText(text, "monk_vision_reply")
                 },
+                onLiveDescription = { labels ->
+                    lifecycleScope.launch {
+                        val spoken = if (localAi.isReady) {
+                            runCatching {
+                                localAi.ask("Ты анализируешь живой видеопоток. Сейчас локальный детектор камеры распознал только следующие признаки: $labels. Скажи одну короткую естественную фразу по-русски, начиная со слов «Я вижу». Не добавляй предметы и детали, которых нет в списке, и не утверждай, что понимаешь всю сцену.")
+                            }.getOrElse { "Я вижу: $labels." }
+                        } else {
+                            "Я вижу: $labels."
+                        }
+                        speakLongText(spoken, "monk_live_vision")
+                    }
+                },
                 onDiagnostics = { getDeviceDiagnostics() },
                 selectedVoicePreset = selectedVoicePreset,
                 onSelectVoicePreset = { preset -> applyVoicePreset(preset) },
@@ -311,6 +323,7 @@ private fun MonkInfinityScreen(
     onLoadModel: (Uri, (String) -> Unit) -> Unit,
     onAnalyzePhoto: (Uri, (String) -> Unit) -> Unit,
     onSpeak: (String) -> Unit,
+    onLiveDescription: (String) -> Unit,
     onDiagnostics: () -> String,
     selectedVoicePreset: String,
     onSelectVoicePreset: (String) -> Unit,
@@ -397,18 +410,7 @@ private fun MonkInfinityScreen(
     if (showCamera) {
         CameraVisionScreen(
             onClose = { showCamera = false },
-            onLiveDescription = { labels ->
-                lifecycleScope.launch {
-                    val spoken = if (localAi.isReady) {
-                        runCatching {
-                            localAi.ask("Ты анализируешь живой видеопоток. Сейчас локальный детектор камеры распознал только следующие признаки: $labels. Скажи одну короткую естественную фразу по-русски, начиная со слов «Я вижу». Не добавляй предметы и детали, которых нет в списке, и не утверждай, что понимаешь всю сцену.")
-                        }.getOrElse { "Я вижу: $labels." }
-                    } else {
-                        "Я вижу: $labels."
-                    }
-                    speakLongText(spoken, "monk_live_vision")
-                }
-            },
+            onLiveDescription = onLiveDescription,
             onPhotoCaptured = { uri ->
                 showCamera = false
                 isAnalyzing = true
