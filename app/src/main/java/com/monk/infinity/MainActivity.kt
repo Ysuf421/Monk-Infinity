@@ -14,6 +14,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -48,6 +52,7 @@ import java.io.File
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    private val localAi by lazy { LocalAiEngine(cacheDir) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,10 +60,17 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         setContent {
             MonkInfinityScreen(
                 onRecognized = { phrase ->
-                    val answer = makeOfflineReply(phrase)
+                    val answer = if (localAi.isReady) {
+                        runCatching { localAi.ask(phrase) }.getOrElse {
+                            "Локальная модель сообщила об ошибке: ${it.localizedMessage ?: "неизвестная ошибка"}"
+                        }
+                    } else {
+                        makeOfflineReply(phrase)
+                    }
                     speakLongText(answer, "monk_reply")
                     answer
                 },
+                onLoadModel = { uri, onResult -> importAndLoadModel(uri, onResult) },
                 onAnalyzePhoto = { uri, onResult ->
                     analyzePhoto(uri, onResult)
                 },
@@ -67,6 +79,24 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 },
                 onDiagnostics = { getDeviceDiagnostics() }
             )
+        }
+    }
+
+    private fun importAndLoadModel(uri: Uri, onResult: (String) -> Unit) {
+        lifecycleScope.launch {
+            try {
+                val modelFile = withContext(Dispatchers.IO) {
+                    val destination = java.io.File(filesDir, "monk-local-model.litertlm")
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        destination.outputStream().use { output -> input.copyTo(output) }
+                    } ?: throw IllegalStateException("Не удалось прочитать выбранный файл.")
+                    destination
+                }
+                localAi.load(modelFile)
+                onResult("МОДЕЛЬ MONK ПОДКЛЮЧЕНА. Теперь ответы генерируются локально на устройстве.")
+            } catch (error: Exception) {
+                onResult("Не удалось загрузить модель: ${error.localizedMessage ?: "проверь формат и совместимость файла"}")
+            }
         }
     }
 
@@ -213,13 +243,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         tts?.stop()
         tts?.shutdown()
         tts = null
+        lifecycleScope.launch { localAi.close() }
         super.onDestroy()
     }
 }
 
 @Composable
 private fun MonkInfinityScreen(
-    onRecognized: (String) -> String,
+    onRecognized: suspend (String) -> String,
+    onLoadModel: (Uri, (String) -> Unit) -> Unit,
     onAnalyzePhoto: (Uri, (String) -> Unit) -> Unit,
     onSpeak: (String) -> Unit,
     onDiagnostics: () -> String
@@ -238,16 +270,32 @@ private fun MonkInfinityScreen(
     }
     var recognizedText by remember { mutableStateOf("Я слушаю. С чего начнём?") }
     var isAnalyzing by remember { mutableStateOf(false) }
+    var promptText by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
 
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) {
-            recognizedText = onRecognized(spoken)
-            status = "MONK ОТВЕЧАЕТ"
+            coroutineScope.launch {
+                status = "MONK ДУМАЕТ…"
+                recognizedText = onRecognized(spoken)
+                status = "MONK ОТВЕЧАЕТ"
+            }
         } else {
             status = "ОЖИДАНИЕ КОМАНДЫ"
+        }
+    }
+    val modelLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            status = "ИМПОРТ И ЗАПУСК ЛОКАЛЬНОЙ МОДЕЛИ…"
+            onLoadModel(uri) { message ->
+                recognizedText = message
+                status = if (message.startsWith("МОДЕЛЬ MONK ПОДКЛЮЧЕНА")) "ЛОКАЛЬНЫЙ ИИ ГОТОВ" else "ОШИБКА ЗАГРУЗКИ МОДЕЛИ"
+            }
         }
     }
     val photoLauncher = rememberLauncherForActivityResult(
@@ -362,6 +410,46 @@ private fun MonkInfinityScreen(
                 ) {
                     Text("ОТКРЫТЬ КАМЕРУ", letterSpacing = 1.3.sp)
                 }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { modelLauncher.launch(arrayOf("*/*")) },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    Text("ИМПОРТИРОВАТЬ МОДЕЛЬ ИИ", letterSpacing = 1.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = promptText,
+                    onValueChange = { promptText = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Напиши вопрос MONK…", color = Color(0xFF89839B)) },
+                    singleLine = false,
+                    maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFF8C63E8),
+                        unfocusedBorderColor = Color(0xFF51466B),
+                        cursorColor = Color(0xFF9B83FF)
+                    )
+                )
+                Button(
+                    onClick = {
+                        val question = promptText.trim()
+                        if (question.isNotEmpty()) {
+                            promptText = ""
+                            coroutineScope.launch {
+                                status = "MONK ДУМАЕТ…"
+                                recognizedText = onRecognized(question)
+                                status = "MONK ОТВЕЧАЕТ"
+                            }
+                        }
+                    },
+                    enabled = promptText.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF453078))
+                ) { Text("ОТПРАВИТЬ ВОПРОС") }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { photoLauncher.launch("image/*") },
