@@ -53,7 +53,19 @@ import java.io.File
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var selectedVoicePreset: String = "MONK ORIGINAL"
+    private var selectedSystemVoiceName: String = ""
+    private val availableRussianVoices = mutableStateListOf<String>()
     private val localAi by lazy { LocalAiEngine(cacheDir) }
+
+    private fun applySystemVoice(name: String) {
+        val voice = tts?.voices?.firstOrNull { it.name == name } ?: return
+        val result = tts?.setVoice(voice)
+        if (result == TextToSpeech.SUCCESS) {
+            selectedSystemVoiceName = name
+            getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
+                .edit().putString("system_voice", name).apply()
+        }
+    }
 
     private fun applyVoicePreset(preset: String) {
         selectedVoicePreset = preset
@@ -71,8 +83,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        selectedVoicePreset = getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
-            .getString("preset", "MONK ORIGINAL") ?: "MONK ORIGINAL"
+        val voicePrefs = getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
+        selectedVoicePreset = voicePrefs.getString("preset", "MONK ORIGINAL") ?: "MONK ORIGINAL"
+        selectedSystemVoiceName = voicePrefs.getString("system_voice", "") ?: ""
         tts = TextToSpeech(this, this)
         setContent {
             MonkInfinityScreen(
@@ -96,7 +109,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 },
                 onDiagnostics = { getDeviceDiagnostics() },
                 selectedVoicePreset = selectedVoicePreset,
-                onSelectVoicePreset = { preset -> applyVoicePreset(preset) }
+                onSelectVoicePreset = { preset -> applyVoicePreset(preset) },
+                availableRussianVoices = availableRussianVoices,
+                selectedSystemVoiceName = selectedSystemVoiceName,
+                onSelectSystemVoice = { name -> applySystemVoice(name) }
             )
         }
     }
@@ -274,7 +290,10 @@ private fun MonkInfinityScreen(
     onSpeak: (String) -> Unit,
     onDiagnostics: () -> String,
     selectedVoicePreset: String,
-    onSelectVoicePreset: (String) -> Unit
+    onSelectVoicePreset: (String) -> Unit,
+    availableRussianVoices: List<String>,
+    selectedSystemVoiceName: String,
+    onSelectSystemVoice: (String) -> Unit
 ) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
@@ -292,6 +311,7 @@ private fun MonkInfinityScreen(
     var isAnalyzing by remember { mutableStateOf(false) }
     var promptText by remember { mutableStateOf("") }
     var voiceMenuExpanded by remember { mutableStateOf(false) }
+    var systemVoiceMenuExpanded by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     val speechLauncher = rememberLauncherForActivityResult(
@@ -432,6 +452,45 @@ private fun MonkInfinityScreen(
                             )
                         }
                     }
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { systemVoiceMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
+                        Text(
+                            if (selectedSystemVoiceName.isBlank()) "СИСТЕМНЫЙ ГОЛОС: АВТО" else "ГОЛОС: ${selectedSystemVoiceName.take(28)}",
+                            letterSpacing = 0.7.sp
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = systemVoiceMenuExpanded,
+                        onDismissRequest = { systemVoiceMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Автоматический голос Android") },
+                            onClick = {
+                                onSelectSystemVoice("")
+                                systemVoiceMenuExpanded = false
+                                status = "АВТОМАТИЧЕСКИЙ ГОЛОС"
+                            }
+                        )
+                        availableRussianVoices.forEach { voiceName ->
+                            DropdownMenuItem(
+                                text = { Text(voiceName) },
+                                onClick = {
+                                    onSelectSystemVoice(voiceName)
+                                    systemVoiceMenuExpanded = false
+                                    status = "ВЫБРАН СИСТЕМНЫЙ ГОЛОС"
+                                }
+                            )
+                        }
+                    }
+                }
+                if (availableRussianVoices.isEmpty()) {
+                    Text("Русские голосовые пакеты не найдены. Их можно установить в настройках преобразования текста в речь Android.", color = Color(0xFFAAA1C2), fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 Button(
