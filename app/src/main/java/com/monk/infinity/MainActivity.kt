@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var selectedVoicePreset: String = "MONK ORIGINAL"
     private var selectedSystemVoiceName: String = ""
     private val availableRussianVoices = mutableStateListOf<String>()
-    private val localAi by lazy { LocalAiEngine(cacheDir) }
+    private val localAi by lazy { LocalAiEngine(filesDir) }
 
     private fun applySystemVoice(name: String) {
         if (name.isBlank()) {
