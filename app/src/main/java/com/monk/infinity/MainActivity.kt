@@ -207,13 +207,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val totalRamMb = memory.totalMem / (1024L * 1024L)
         val freeRamMb = memory.availMem / (1024L * 1024L)
         return buildString {
-            append("ДИАГНОСТИКА УСТРОЙСТВА\\n\\n")
-            append("Модель: ${Build.MANUFACTURER} ${Build.MODEL}\\n")
-            append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\\n")
-            append("Архитектура: ${Build.SUPPORTED_ABIS.joinToString()}\\n")
-            append("ОЗУ: ${totalRamMb} МБ всего, ${freeRamMb} МБ свободно\\n")
-            append("Хранилище приложения: ${freeStorageMb} МБ свободно из ${totalStorageMb} МБ\\n")
-            append("\\nЭти данные помогут выбрать размер локальной языковой модели. Это оценка доступной памяти сейчас; Android может менять её во время работы.")
+            append("ДИАГНОСТИКА УСТРОЙСТВА\n\n")
+            append("Модель: ${Build.MANUFACTURER} ${Build.MODEL}\n")
+            append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
+            append("Архитектура: ${Build.SUPPORTED_ABIS.joinToString()}\n")
+            append("ОЗУ: ${totalRamMb} МБ всего, ${freeRamMb} МБ свободно\n")
+            append("Хранилище приложения: ${freeStorageMb} МБ свободно из ${totalStorageMb} МБ\n")
+            append("\nЭти данные помогут выбрать размер локальной языковой модели. Это оценка доступной памяти сейчас; Android может менять её во время работы.")
         }
     }
 
