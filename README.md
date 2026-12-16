@@ -1,12 +1,26 @@
 # MONK INFINITY
 
-MONK INFINITY is a standalone Android assistant project. It is separate from MONK CHAT.
+MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT.
 
-## Current stage: 0.1.0 foundation
+## Current stage: 0.2.0 — free voice foundation
 
 - Native Android app using Kotlin and Jetpack Compose.
 - Dark premium interface with an animated violet/cyan energy core.
-- GitHub Actions workflow that builds and uploads a debug APK.
+- Russian speech input through Android's installed speech-recognition service.
+- Russian speech output through Android Text-to-Speech (TTS).
+- A small offline command/reply layer for greetings, time, date, and help.
+- GitHub Actions workflow builds and uploads a debug APK.
+
+## Free-first architecture
+
+The project is being developed without mandatory paid AI APIs:
+
+1. **Voice input:** Android SpeechRecognizer / system recognition service. Availability and offline recognition depend on the device and installed language packs.
+2. **Voice output:** Android TextToSpeech. The voice and quality depend on the TTS engine and installed Russian voice data.
+3. **Local assistant logic:** simple commands run on-device.
+4. **Next AI step:** evaluate an on-device language model. A genuinely generative local model requires downloading model weights and enough RAM/storage; speed and supported model size depend on the phone.
+5. **Vision:** evaluate on-device ML Kit / other compatible models for camera tasks.
+6. **Memory:** local, user-controlled storage.
 
 ## Planned modules
 
@@ -23,8 +37,8 @@ MONK INFINITY is a standalone Android assistant project. It is separate from MON
 
 ## Build
 
-The GitHub Actions workflow runs on pushes to `main` and can also be started manually from the Actions tab. The APK is uploaded as the `monk-infinity-debug` artifact.
+Pushes to `main` and manual runs from the Actions tab build a debug APK. The artifact is named `MONK-INFINITY-debug`.
 
-## Important
+## Important limitations
 
-The current build is a UI foundation, not a functioning AI assistant yet. Voice recognition, AI connectivity, camera analysis, background wake-word listening, memory storage, and device integrations still need implementation. Background microphone use must follow Android permission and foreground-service requirements.
+This is an early prototype, not yet a full conversational AI. The current offline reply layer uses predefined local responses; it does not understand arbitrary questions like a large language model. Android speech recognition may use an installed system service and may require internet unless an offline language pack is available. Background wake-word listening is not implemented and must respect Android microphone permissions and foreground-service rules. No API keys or paid AI services are required by the current prototype.
