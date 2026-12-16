@@ -167,6 +167,7 @@ private fun MonkInfinityScreen(
     onSpeak: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
     var showCamera by remember { mutableStateOf(false) }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -177,7 +178,6 @@ private fun MonkInfinityScreen(
             status = "ДОСТУП К КАМЕРЕ НЕ РАЗРЕШЁН"
         }
     }
-    var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
     var recognizedText by remember { mutableStateOf("Я слушаю. С чего начнём?") }
     var isAnalyzing by remember { mutableStateOf(false) }
 
