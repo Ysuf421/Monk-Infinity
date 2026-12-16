@@ -49,6 +49,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.io.File
+import kotlin.math.cos
+import kotlin.math.sin
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -368,6 +370,16 @@ private fun MonkInfinityScreen(
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
         label = "pulse"
     )
+    val orbitAngle by transition.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(14000)),
+        label = "orbit"
+    )
+    val shimmer by transition.animateFloat(
+        initialValue = 0.25f, targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Reverse),
+        label = "shimmer"
+    )
 
     if (showCamera) {
         CameraVisionScreen(
@@ -410,10 +422,45 @@ private fun MonkInfinityScreen(
                 Canvas(Modifier.size(230.dp)) {
                     val c = center
                     val radius = size.minDimension * 0.29f * pulse
-                    drawCircle(Brush.radialGradient(listOf(Color(0xAA8C55FF), Color(0x3344CFFF), Color.Transparent), c, radius * 1.8f), radius * 1.8f, c)
+                    val orbitRadius = radius * 1.48f
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(Color(0xBB8C55FF), Color(0x5544CFFF), Color.Transparent),
+                            c, radius * 2.15f
+                        ), radius * 2.15f, c
+                    )
+                    drawCircle(Color(0xFF9A63FF).copy(alpha = 0.18f), orbitRadius, c, style = Stroke(width = 1.dp.toPx()))
+                    drawCircle(Color(0xFF42D9FF).copy(alpha = 0.14f), orbitRadius * 0.78f, c, style = Stroke(width = 1.dp.toPx()))
+                    drawArc(
+                        color = Color(0xFFB18AFF).copy(alpha = 0.75f),
+                        startAngle = orbitAngle, sweepAngle = 92f, useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(c.x - orbitRadius, c.y - orbitRadius),
+                        size = androidx.compose.ui.geometry.Size(orbitRadius * 2f, orbitRadius * 2f),
+                        style = Stroke(width = 2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = Color(0xFF48DFFF).copy(alpha = 0.7f),
+                        startAngle = -orbitAngle * 1.35f, sweepAngle = 58f, useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(c.x - orbitRadius * 0.78f, c.y - orbitRadius * 0.78f),
+                        size = androidx.compose.ui.geometry.Size(orbitRadius * 1.56f, orbitRadius * 1.56f),
+                        style = Stroke(width = 1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    )
+                    for (i in 0 until 12) {
+                        val angle = Math.toRadians((orbitAngle + i * 30f).toDouble())
+                        val distance = orbitRadius * if (i % 3 == 0) 1f else 0.78f
+                        val x = c.x + cos(angle).toFloat() * distance
+                        val y = c.y + sin(angle).toFloat() * distance
+                        val dot = if (i % 3 == 0) 3.2.dp.toPx() else 1.5.dp.toPx()
+                        drawCircle(
+                            if (i % 3 == 0) Color(0xFF70E8FF).copy(alpha = shimmer)
+                            else Color(0xFFC5A8FF).copy(alpha = 0.55f),
+                            dot, androidx.compose.ui.geometry.Offset(x, y)
+                        )
+                    }
                     drawCircle(Color(0xFF9A63FF).copy(alpha = 0.75f), radius * 1.15f, c, style = Stroke(width = 2.dp.toPx()))
                     drawCircle(Color(0xFF42D9FF).copy(alpha = 0.8f), radius * 0.91f, c, style = Stroke(width = 3.dp.toPx()))
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFE7D8FF), Color(0xFF8C4DFF), Color(0xFF183D76)), c, radius), radius * 0.72f, c)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFF4E9FF), Color(0xFF9B5BFF), Color(0xFF183D76)), c, radius), radius * 0.72f, c)
+                    drawCircle(Color.White.copy(alpha = 0.35f * shimmer), radius * 0.22f, androidx.compose.ui.geometry.Offset(c.x - radius * 0.2f, c.y - radius * 0.24f))
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(status, color = Color(0xFF63DFFF), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
