@@ -1,0 +1,1 @@
+# MONK INFINITY ProGuard rules.
