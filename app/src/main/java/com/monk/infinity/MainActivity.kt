@@ -60,12 +60,21 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private val localAi by lazy { LocalAiEngine(cacheDir) }
 
     private fun applySystemVoice(name: String) {
+        if (name.isBlank()) {
+            selectedSystemVoiceName = ""
+            getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
+                .edit().remove("system_voice").apply()
+            tts?.setLanguage(Locale.forLanguageTag("ru-RU"))
+            applyVoicePreset(selectedVoicePreset)
+            return
+        }
         val voice = tts?.voices?.firstOrNull { it.name == name } ?: return
         val result = tts?.setVoice(voice)
         if (result == TextToSpeech.SUCCESS) {
             selectedSystemVoiceName = name
             getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
                 .edit().putString("system_voice", name).apply()
+            applyVoicePreset(selectedVoicePreset)
         }
     }
 
