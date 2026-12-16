@@ -9,6 +9,8 @@ MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT
 - Russian speech input through Android's installed speech-recognition service.
 - Russian speech output through Android Text-to-Speech (TTS).
 - A small offline command/reply layer for greetings, time, date, and help.
+- MONK VISION camera screen using CameraX live preview and in-app photo capture.
+- Photo analysis using ML Kit image labels and Latin-script text recognition.
 - GitHub Actions workflow builds and uploads a debug APK.
 
 ## Free-first architecture
