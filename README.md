@@ -2,12 +2,14 @@
 
 MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT.
 
-## Current stage: 0.3.0 — local AI runtime integration
+## Current stage: 0.4.0 — selectable speech profiles
 
 - Native Android app using Kotlin and Jetpack Compose.
 - Dark premium interface with an animated violet/cyan energy core.
 - Russian speech input through Android's installed speech-recognition service.
 - Russian speech output through Android Text-to-Speech (TTS).
+- Four selectable speech profiles: MONK ORIGINAL, DEEP, NATURAL and ENERGY. These adjust pitch and speech rate using the installed TTS voice; they are sound profiles, not four separately synthesized speaker identities.
+- The selected speech profile is saved locally and restored on the next launch.
 - A small offline command/reply fallback for greetings, time, date, and help.
 - LiteRT-LM Android runtime integrated as the on-device generative AI engine.
 - Local model import through Android's document picker (`.litertlm` files), with the model stored outside the APK.
