@@ -52,10 +52,27 @@ import java.io.File
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    private var selectedVoicePreset: String = "MONK ORIGINAL"
     private val localAi by lazy { LocalAiEngine(cacheDir) }
+
+    private fun applyVoicePreset(preset: String) {
+        selectedVoicePreset = preset
+        getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
+            .edit().putString("preset", preset).apply()
+        val (pitch, rate) = when (preset) {
+            "MONK DEEP" -> 0.72f to 0.88f
+            "MONK NATURAL" -> 1.0f to 0.98f
+            "MONK ENERGY" -> 1.08f to 1.08f
+            else -> 0.88f to 0.94f
+        }
+        tts?.setPitch(pitch)
+        tts?.setSpeechRate(rate)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        selectedVoicePreset = getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
+            .getString("preset", "MONK ORIGINAL") ?: "MONK ORIGINAL"
         tts = TextToSpeech(this, this)
         setContent {
             MonkInfinityScreen(
@@ -77,7 +94,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 onSpeak = { text ->
                     speakLongText(text, "monk_vision_reply")
                 },
-                onDiagnostics = { getDeviceDiagnostics() }
+                onDiagnostics = { getDeviceDiagnostics() },
+                selectedVoicePreset = selectedVoicePreset,
+                onSelectVoicePreset = { preset -> applyVoicePreset(preset) }
             )
         }
     }
@@ -168,8 +187,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale.forLanguageTag("ru-RU"))
-            tts?.setSpeechRate(0.94f)
-            tts?.setPitch(0.88f)
+            applyVoicePreset(selectedVoicePreset)
             if (result == TextToSpeech.LANG_MISSING_DATA) {
                 tts?.setLanguage(Locale.getDefault())
             }
@@ -254,7 +272,9 @@ private fun MonkInfinityScreen(
     onLoadModel: (Uri, (String) -> Unit) -> Unit,
     onAnalyzePhoto: (Uri, (String) -> Unit) -> Unit,
     onSpeak: (String) -> Unit,
-    onDiagnostics: () -> String
+    onDiagnostics: () -> String,
+    selectedVoicePreset: String,
+    onSelectVoicePreset: (String) -> Unit
 ) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
@@ -271,6 +291,7 @@ private fun MonkInfinityScreen(
     var recognizedText by remember { mutableStateOf("Я слушаю. С чего начнём?") }
     var isAnalyzing by remember { mutableStateOf(false) }
     var promptText by remember { mutableStateOf("") }
+    var voiceMenuExpanded by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     val speechLauncher = rememberLauncherForActivityResult(
@@ -385,9 +406,34 @@ private fun MonkInfinityScreen(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { voiceMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
+                        Text("ГОЛОС: $selectedVoicePreset", letterSpacing = 1.sp)
+                    }
+                    DropdownMenu(
+                        expanded = voiceMenuExpanded,
+                        onDismissRequest = { voiceMenuExpanded = false }
+                    ) {
+                        listOf("MONK ORIGINAL", "MONK DEEP", "MONK NATURAL", "MONK ENERGY").forEach { preset ->
+                            DropdownMenuItem(
+                                text = { Text(preset) },
+                                onClick = {
+                                    onSelectVoicePreset(preset)
+                                    voiceMenuExpanded = false
+                                    status = "ВЫБРАН $preset"
+                                }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
                         status = "СЛУШАЮ..."
