@@ -1,9 +1,13 @@
 package com.monk.infinity
 
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.StatFs
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
@@ -40,6 +44,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.io.File
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -51,15 +56,16 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             MonkInfinityScreen(
                 onRecognized = { phrase ->
                     val answer = makeOfflineReply(phrase)
-                    tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "monk_reply")
+                    speakLongText(answer, "monk_reply")
                     answer
                 },
                 onAnalyzePhoto = { uri, onResult ->
                     analyzePhoto(uri, onResult)
                 },
                 onSpeak = { text ->
-                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "monk_vision_reply")
-                }
+                    speakLongText(text, "monk_vision_reply")
+                },
+                onDiagnostics = { getDeviceDiagnostics() }
             )
         }
     }
@@ -140,6 +146,47 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    // Android TTS has a per-utterance input limit. Split long vision results
+    // without truncating the on-screen text, then queue every part in order.
+    private fun speakLongText(text: String, utterancePrefix: String) {
+        val maxLength = (TextToSpeech.getMaxSpeechInputLength() - 100).coerceAtLeast(500)
+        val chunks = mutableListOf<String>()
+        var remaining = text.trim()
+        while (remaining.isNotEmpty()) {
+            if (remaining.length <= maxLength) {
+                chunks += remaining
+                break
+            }
+            var cut = remaining.lastIndexOf(' ', maxLength)
+            if (cut < maxLength / 2) cut = maxLength
+            chunks += remaining.substring(0, cut).trim()
+            remaining = remaining.substring(cut).trim()
+        }
+        chunks.forEachIndexed { index, chunk ->
+            val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            tts?.speak(chunk, queueMode, null, "${utterancePrefix}_$index")
+        }
+    }
+
+    private fun getDeviceDiagnostics(): String {
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+        val storage = StatFs(filesDir.absolutePath)
+        val freeStorageMb = storage.availableBytes / (1024L * 1024L)
+        val totalStorageMb = storage.totalBytes / (1024L * 1024L)
+        val totalRamMb = memory.totalMem / (1024L * 1024L)
+        val freeRamMb = memory.availMem / (1024L * 1024L)
+        return buildString {
+            append("ДИАГНОСТИКА УСТРОЙСТВА\\n\\n")
+            append("Модель: ${Build.MANUFACTURER} ${Build.MODEL}\\n")
+            append("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\\n")
+            append("Архитектура: ${Build.SUPPORTED_ABIS.joinToString()}\\n")
+            append("ОЗУ: ${totalRamMb} МБ всего, ${freeRamMb} МБ свободно\\n")
+            append("Хранилище приложения: ${freeStorageMb} МБ свободно из ${totalStorageMb} МБ\\n")
+            append("\\nЭти данные помогут выбрать размер локальной языковой модели. Это оценка доступной памяти сейчас; Android может менять её во время работы.")
+        }
+    }
+
     private fun makeOfflineReply(input: String): String {
         val text = input.lowercase(Locale("ru", "RU"))
         return when {
@@ -174,7 +221,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 private fun MonkInfinityScreen(
     onRecognized: (String) -> String,
     onAnalyzePhoto: (Uri, (String) -> Unit) -> Unit,
-    onSpeak: (String) -> Unit
+    onSpeak: (String) -> Unit,
+    onDiagnostics: () -> String
 ) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
@@ -322,6 +370,13 @@ private fun MonkInfinityScreen(
                     modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
                     Text(if (isAnalyzing) "АНАЛИЗИРУЮ ФОТО..." else "АНАЛИЗИРОВАТЬ ФОТО", letterSpacing = 1.3.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = {
+                    recognizedText = onDiagnostics()
+                    status = "ДИАГНОСТИКА ГОТОВА"
+                }) {
+                    Text("ДАННЫЕ УСТРОЙСТВА", color = Color(0xFF9D8BCE), letterSpacing = 1.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("VOICE  •  PHOTO VISION  •  LOCAL TTS", color = Color(0xFF77718D), fontSize = 9.sp, letterSpacing = 1.1.sp)
