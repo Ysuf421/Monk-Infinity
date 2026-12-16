@@ -8,7 +8,12 @@ MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT
 - Dark premium interface with an animated violet/cyan energy core.
 - Russian speech input through Android's installed speech-recognition service.
 - Russian speech output through Android Text-to-Speech (TTS).
-- A small offline command/reply fallback for greetings, time, date, and help.\n- LiteRT-LM Android runtime integrated as the on-device generative AI engine.\n- Local model import through Android's document picker (`.litertlm` files), with the model stored outside the APK.\n- Text chat and voice-recognized prompts are routed to the local model after it is successfully loaded.\n- Device diagnostics for model selection: device model, Android API, ABI, RAM and available app storage.\n- Long TTS output is split into safe chunks rather than truncated.
+- A small offline command/reply fallback for greetings, time, date, and help.
+- LiteRT-LM Android runtime integrated as the on-device generative AI engine.
+- Local model import through Android's document picker (`.litertlm` files), with the model stored outside the APK.
+- Text chat and voice-recognized prompts are routed to the local model after it is successfully loaded.
+- Device diagnostics for model selection: device model, Android API, ABI, RAM and available app storage.
+- Long TTS output is split into safe chunks rather than truncated.
 - MONK VISION camera screen using CameraX live preview and in-app photo capture.
 - Photo analysis using up to 20 returned ML Kit image labels (base model: 400+ general categories) and up to 10,000 characters of extracted Latin-script text.
 - Scrollable analysis output so long OCR results remain readable.
