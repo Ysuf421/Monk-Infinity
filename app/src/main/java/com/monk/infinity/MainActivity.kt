@@ -203,9 +203,17 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale.forLanguageTag("ru-RU"))
-            applyVoicePreset(selectedVoicePreset)
             if (result == TextToSpeech.LANG_MISSING_DATA) {
                 tts?.setLanguage(Locale.getDefault())
+            }
+            applyVoicePreset(selectedVoicePreset)
+            val russianVoices = tts?.voices.orEmpty()
+                .filter { it.locale.language == "ru" }
+                .sortedBy { it.name }
+            availableRussianVoices.clear()
+            availableRussianVoices.addAll(russianVoices.map { it.name })
+            if (selectedSystemVoiceName.isNotBlank()) {
+                applySystemVoice(selectedSystemVoiceName)
             }
         }
     }
