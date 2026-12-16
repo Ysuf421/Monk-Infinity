@@ -70,3 +70,12 @@ Build validation requested for the latest 0.7.0 live-vision snapshot.
 - This is conversation-history memory, not an automatic personal profile or a guarantee that the model will correctly recall every detail.
 - The feature works when a compatible LiteRT-LM model is loaded. The predefined offline fallback does not have generative conversation memory yet.
 - The model file remains separate and must be imported by the user.
+
+
+## MONK VISION — live spoken detection
+
+- Opening the camera starts continuous on-device frame analysis; no photo is taken or uploaded for this mode.
+- ML Kit image labeling runs on the live CameraX stream, throttled to about 850 ms and using latest-frame backpressure.
+- When the detected label set changes, MONK speaks a short Russian “Я вижу…” update, with a five-second minimum interval to avoid constant repetition.
+- If a compatible local LiteRT-LM model has been imported and loaded, it turns the detector labels into a short spoken sentence. Without that model, MONK speaks the raw detected labels.
+- This is still on-device object-label detection, not cloud multimodal scene understanding. It cannot reliably describe relationships, actions, or objects outside ML Kit's categories. It does not save frames to the gallery or send them to a server.
