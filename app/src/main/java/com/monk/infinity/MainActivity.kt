@@ -556,6 +556,14 @@ private fun MonkInfinityScreen(
                 if (availableRussianVoices.isEmpty()) {
                     Text("Русские голосовые пакеты не найдены. Их можно установить в настройках преобразования текста в речь Android.", color = Color(0xFFAAA1C2), fontSize = 10.sp)
                 }
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = { onSpeak("Привет. Я MONK. Рад тебя слышать. Чем могу помочь?") },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Text("ПРОСЛУШАТЬ ВЫБРАННЫЙ ГОЛОС", letterSpacing = 0.8.sp)
+                }
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
