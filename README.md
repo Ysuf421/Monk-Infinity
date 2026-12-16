@@ -2,7 +2,7 @@
 
 MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT.
 
-## Current stage: 0.6.0 — build verified, voice selection and animated core
+## Current stage: 0.7.0 — live camera vision and voice selection
 
 - Native Android app using Kotlin and Jetpack Compose.
 - Dark premium interface with an animated violet/cyan energy core.
@@ -18,7 +18,9 @@ MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT
 - Text chat and voice-recognized prompts are routed to the local model after it is successfully loaded.
 - Device diagnostics for model selection: device model, Android API, ABI, RAM and available app storage.
 - Long TTS output is split into safe chunks rather than truncated.
-- MONK VISION camera screen using CameraX live preview and in-app photo capture.
+- MONK VISION camera screen using CameraX live preview, in-app photo capture, and continuous live frame analysis.
+- Live camera object labels are processed on-device with ML Kit, throttled to about one analysis every 850 ms to limit heat and battery use; up to six high-confidence labels are shown with confidence percentages.
+- Four speech pitch/rate profiles plus selection of installed Russian Android TTS voices. Actual voice identities and quality depend on which Russian voices are installed in the system TTS engine.
 - Photo analysis using up to 20 returned ML Kit image labels (base model: 400+ general categories) and up to 10,000 characters of extracted Latin-script text.
 - Scrollable analysis output so long OCR results remain readable.
 - Camera captures are decoded from their file URI before ML Kit processing; gallery content URIs use the Android content resolver.
@@ -54,4 +56,4 @@ Pushes to `main` and manual runs from the Actions tab build a debug APK. The art
 
 ## Important limitations
 
-This is an early prototype. The LiteRT-LM runtime and model-import path are integrated, but a model must still be imported and successfully loaded before arbitrary generative conversations work. The bundled offline fallback still uses predefined responses. Android speech recognition may use an installed system service and may require internet unless an offline language pack is available. Background wake-word listening is not implemented and must respect Android microphone permissions and foreground-service rules. No API keys or paid AI services are required by the local-runtime path. Multimodal image reasoning, Russian Cyrillic OCR, background wake-word listening, Android command execution, persistent memory, and the 3D avatar are not yet implemented.
+This is an early prototype. The LiteRT-LM runtime and model-import path are integrated, but a model must still be imported and successfully loaded before arbitrary generative conversations work. The bundled offline fallback still uses predefined responses. Android speech recognition may use an installed system service and may require internet unless an offline language pack is available. Background wake-word listening is not implemented and must respect Android microphone permissions and foreground-service rules. No API keys or paid AI services are required by the local-runtime path. Cloud-based real-time video conversation is not yet implemented. The current live camera mode performs local object-label recognition only; it does not upload video to an online AI. A cloud multimodal session needs a protected backend and a configured provider account, and may incur usage charges. Multimodal image reasoning, Russian Cyrillic OCR, background wake-word listening, Android command execution, persistent memory, and the 3D avatar are not yet implemented.
