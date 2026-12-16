@@ -397,6 +397,18 @@ private fun MonkInfinityScreen(
     if (showCamera) {
         CameraVisionScreen(
             onClose = { showCamera = false },
+            onLiveDescription = { labels ->
+                lifecycleScope.launch {
+                    val spoken = if (localAi.isReady) {
+                        runCatching {
+                            localAi.ask("Ты анализируешь живой видеопоток. Сейчас локальный детектор камеры распознал только следующие признаки: $labels. Скажи одну короткую естественную фразу по-русски, начиная со слов «Я вижу». Не добавляй предметы и детали, которых нет в списке, и не утверждай, что понимаешь всю сцену.")
+                        }.getOrElse { "Я вижу: $labels." }
+                    } else {
+                        "Я вижу: $labels."
+                    }
+                    speakLongText(spoken, "monk_live_vision")
+                }
+            },
             onPhotoCaptured = { uri ->
                 showCamera = false
                 isAnalyzing = true
