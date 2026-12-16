@@ -3,6 +3,7 @@ package com.monk.infinity
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,7 +16,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,16 +28,70 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
+    private var tts: TextToSpeech? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MonkInfinityScreen() }
+        tts = TextToSpeech(this, this)
+        setContent {
+            MonkInfinityScreen(
+                onRecognized = { phrase ->
+                    val answer = makeOfflineReply(phrase)
+                    tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "monk_reply")
+                    answer
+                }
+            )
+        }
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts?.setLanguage(Locale.forLanguageTag("ru-RU"))
+            tts?.setSpeechRate(0.94f)
+            tts?.setPitch(0.88f)
+            if (result == TextToSpeech.LANG_MISSING_DATA) {
+                tts?.setLanguage(Locale.getDefault())
+            }
+        }
+    }
+
+    private fun makeOfflineReply(input: String): String {
+        val text = input.lowercase(Locale("ru", "RU"))
+        return when {
+            "привет" in text || "здравствуй" in text ->
+                "Привет. Я Монк. Рад тебя слышать."
+            "как дела" in text ->
+                "Всё работает штатно. Готов помочь."
+            "который час" in text || "сколько времени" in text ->
+                "Сейчас ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}."
+            "какое число" in text || "какая дата" in text ->
+                "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date())}."
+            "помощь" in text || "что ты умеешь" in text ->
+                "Пока я умею распознавать речь, отвечать голосом и выполнять несколько простых локальных команд. Следующий этап — подключить локальную языковую модель."
+            "открой настройки" in text ->
+                "Команда получена. Управление приложениями добавим после настройки безопасных разрешений."
+            "пока" in text || "до свидания" in text ->
+                "До связи. Я буду готов, когда ты вернёшься."
+            else ->
+                "Я услышал: $input. Пока мой автономный режим ограничен простыми командами. Полноценную локальную модель подключим следующим этапом."
+        }
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun MonkInfinityScreen() {
+private fun MonkInfinityScreen(onRecognized: (String) -> String) {
     var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
     var recognizedText by remember { mutableStateOf("Я слушаю. С чего начнём?") }
     val speechLauncher = rememberLauncherForActivityResult(
@@ -45,9 +99,11 @@ private fun MonkInfinityScreen() {
     ) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) {
-            recognizedText = spoken
-            status = "КОМАНДА ПОЛУЧЕНА"
-        } else status = "ОЖИДАНИЕ КОМАНДЫ"
+            recognizedText = onRecognized(spoken)
+            status = "MONK ОТВЕЧАЕТ"
+        } else {
+            status = "ОЖИДАНИЕ КОМАНДЫ"
+        }
     }
     val transition = rememberInfiniteTransition(label = "core")
     val pulse by transition.animateFloat(
@@ -106,7 +162,7 @@ private fun MonkInfinityScreen() {
                     Text("НАЧАТЬ ДИАЛОГ", letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("VISION  •  MEMORY  •  COMMAND  •  AI", color = Color(0xFF77718D), fontSize = 9.sp, letterSpacing = 1.5.sp)
+                Text("VOICE  •  OFFLINE COMMANDS  •  LOCAL TTS", color = Color(0xFF77718D), fontSize = 9.sp, letterSpacing = 1.2.sp)
             }
         }
     }
