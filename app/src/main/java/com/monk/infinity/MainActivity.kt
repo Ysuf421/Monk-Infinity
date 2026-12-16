@@ -79,23 +79,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun applyVoicePreset(preset: String) {
-        selectedVoicePreset = preset
+        // Keep natural pitch and conversational speed; avoid robotic effects.
+        selectedVoicePreset = "MONK NATURAL"
         getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
-            .edit().putString("preset", preset).apply()
-        val (pitch, rate) = when (preset) {
-            "MONK DEEP" -> 0.72f to 0.88f
-            "MONK NATURAL" -> 1.0f to 0.98f
-            "MONK ENERGY" -> 1.08f to 1.08f
-            else -> 0.88f to 0.94f
-        }
-        tts?.setPitch(pitch)
-        tts?.setSpeechRate(rate)
+            .edit().putString("preset", "MONK NATURAL").apply()
+        tts?.setPitch(1.0f)
+        tts?.setSpeechRate(0.96f)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val voicePrefs = getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
-        selectedVoicePreset = voicePrefs.getString("preset", "MONK ORIGINAL") ?: "MONK ORIGINAL"
+        selectedVoicePreset = voicePrefs.getString("preset", "MONK NATURAL") ?: "MONK NATURAL"
         selectedSystemVoiceName = voicePrefs.getString("system_voice", "") ?: ""
         tts = TextToSpeech(this, this)
         setContent {
@@ -222,9 +217,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 .filter { it.locale.language == "ru" }
                 .sortedBy { it.name }
             availableRussianVoices.clear()
-            availableRussianVoices.addAll(russianVoices.map { it.name })
+            availableRussianVoices.addAll(russianVoices.sortedByDescending { it.quality }.map { it.name })
             if (selectedSystemVoiceName.isNotBlank()) {
                 applySystemVoice(selectedSystemVoiceName)
+            } else {
+                // Automatically select the highest-quality Russian voice installed on the device.
+                val bestVoice = russianVoices.maxByOrNull { it.quality }
+                if (bestVoice != null) {
+                    tts?.setVoice(bestVoice)
+                    selectedSystemVoiceName = bestVoice.name
+                    getSharedPreferences("monk_voice", Context.MODE_PRIVATE)
+                        .edit().putString("system_voice", bestVoice.name).apply()
+                }
             }
         }
     }
@@ -505,7 +509,7 @@ private fun MonkInfinityScreen(
                         expanded = voiceMenuExpanded,
                         onDismissRequest = { voiceMenuExpanded = false }
                     ) {
-                        listOf("MONK ORIGINAL", "MONK DEEP", "MONK NATURAL", "MONK ENERGY").forEach { preset ->
+                        listOf("MONK NATURAL").forEach { preset ->
                             DropdownMenuItem(
                                 text = { Text(preset) },
                                 onClick = {
@@ -554,7 +558,7 @@ private fun MonkInfinityScreen(
                     }
                 }
                 if (availableRussianVoices.isEmpty()) {
-                    Text("Русские голосовые пакеты не найдены. Их можно установить в настройках преобразования текста в речь Android.", color = Color(0xFFAAA1C2), fontSize = 10.sp)
+                    Text("MONK выбирает самый качественный установленный русский голос. Для более живого звучания установи нейроголос в настройках Android → Преобразование текста в речь.", color = Color(0xFFAAA1C2), fontSize = 10.sp)
                 }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(
