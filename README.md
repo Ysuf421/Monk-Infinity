@@ -2,7 +2,7 @@
 
 MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT.
 
-## Current stage: 0.7.0 — live camera vision and voice selection
+## Current stage: 0.8.0 — MONK BRAIN local conversation memory
 
 - Native Android app using Kotlin and Jetpack Compose.
 - Dark premium interface with an animated violet/cyan energy core.
@@ -59,3 +59,14 @@ Pushes to `main` and manual runs from the Actions tab build a debug APK. The art
 This is an early prototype. The LiteRT-LM runtime and model-import path are integrated, but a model must still be imported and successfully loaded before arbitrary generative conversations work. The bundled offline fallback still uses predefined responses. Android speech recognition may use an installed system service and may require internet unless an offline language pack is available. Background wake-word listening is not implemented and must respect Android microphone permissions and foreground-service rules. No API keys or paid AI services are required by the local-runtime path. Cloud-based real-time video conversation is not yet implemented. The current live camera mode performs local object-label recognition only; it does not upload video to an online AI. A cloud multimodal session needs a protected backend and a configured provider account, and may incur usage charges. Multimodal image reasoning, Russian Cyrillic OCR, background wake-word listening, Android command execution, persistent memory, and the 3D avatar are not yet implemented.
 
 Build validation requested for the latest 0.7.0 live-vision snapshot.
+
+
+## MONK BRAIN 0.8.0
+
+- Stores the latest 24 conversation messages (user + assistant) in a JSON file in Android's private app storage.
+- Adds recent conversation context to the next local-model prompt, including after restarting the app.
+- Memory is local to this installation and is not uploaded to a server.
+- Say **«очисти память»** or **«удали память»** to erase the saved conversation; say **«что ты помнишь»** to check whether message history exists.
+- This is conversation-history memory, not an automatic personal profile or a guarantee that the model will correctly recall every detail.
+- The feature works when a compatible LiteRT-LM model is loaded. The predefined offline fallback does not have generative conversation memory yet.
+- The model file remains separate and must be imported by the user.
