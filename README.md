@@ -2,7 +2,7 @@
 
 MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT.
 
-## Current stage: 0.2.0 — free voice foundation
+## Current stage: 0.2.0 — voice + camera vision foundation
 
 - Native Android app using Kotlin and Jetpack Compose.
 - Dark premium interface with an animated violet/cyan energy core.
@@ -10,7 +10,8 @@ MONK INFINITY is a standalone Android assistant project, separate from MONK CHAT
 - Russian speech output through Android Text-to-Speech (TTS).
 - A small offline command/reply layer for greetings, time, date, and help.
 - MONK VISION camera screen using CameraX live preview and in-app photo capture.
-- Photo analysis using ML Kit image labels (base model: 400+ general categories) and Latin-script text recognition.
+- Photo analysis using up to 20 returned ML Kit image labels (base model: 400+ general categories) and up to 10,000 characters of extracted Latin-script text.
+- Scrollable analysis output so long OCR results remain readable.
 - Camera captures are decoded from their file URI before ML Kit processing; gallery content URIs use the Android content resolver.
 - GitHub Actions workflow builds and uploads a debug APK.
 
