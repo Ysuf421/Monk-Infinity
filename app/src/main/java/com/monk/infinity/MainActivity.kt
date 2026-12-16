@@ -1,6 +1,7 @@
 package com.monk.infinity
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -21,13 +22,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -44,8 +50,72 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     val answer = makeOfflineReply(phrase)
                     tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "monk_reply")
                     answer
+                },
+                onAnalyzePhoto = { uri, onResult ->
+                    analyzePhoto(uri, onResult)
+                },
+                onSpeak = { text ->
+                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "monk_vision_reply")
                 }
             )
+        }
+    }
+
+    private fun analyzePhoto(uri: Uri, onResult: (String) -> Unit) {
+        try {
+            val image = InputImage.fromFilePath(this, uri)
+            val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+            labeler.process(image)
+                .addOnSuccessListener { labels ->
+                    recognizer.process(image)
+                        .addOnSuccessListener { recognized ->
+                            val objects = labels
+                                .sortedByDescending { it.confidence }
+                                .take(12)
+                                .joinToString(", ") {
+                                    "${it.text} (${(it.confidence * 100).toInt()}%)"
+                                }
+                            val visibleText = recognized.text
+                                .trim()
+                                .take(2500)
+
+                            val answer = buildString {
+                                append("Результат анализа фотографии.\n\n")
+                                if (objects.isNotBlank()) {
+                                    append("Что удалось распознать: ")
+                                    append(objects)
+                                    append(".\n\n")
+                                } else {
+                                    append("Объекты уверенно не распознаны. Попробуй фото чётче и ближе.\n\n")
+                                }
+                                if (visibleText.isNotBlank()) {
+                                    append("Текст на изображении:\n")
+                                    append(visibleText)
+                                    append("\n\n")
+                                } else {
+                                    append("Читаемый текст на фотографии не найден.\n\n")
+                                }
+                                append("Это первичный анализ объектов и текста. Подробное понимание сцены, связей между предметами и свободные ответы по фото подключим вместе с мультимодальной моделью MONK VISION.")
+                            }
+                            labeler.close()
+                            recognizer.close()
+                            onResult(answer)
+                        }
+                        .addOnFailureListener { error ->
+                            labeler.close()
+                            recognizer.close()
+                            onResult("Не удалось прочитать текст на фото: ${error.localizedMessage ?: "неизвестная ошибка"}")
+                        }
+                }
+                .addOnFailureListener { error ->
+                    labeler.close()
+                    recognizer.close()
+                    onResult("Не удалось распознать объекты: ${error.localizedMessage ?: "неизвестная ошибка"}")
+                }
+        } catch (error: Exception) {
+            onResult("Не удалось открыть фотографию: ${error.localizedMessage ?: "проверь формат файла"}")
         }
     }
 
@@ -72,7 +142,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             "какое число" in text || "какая дата" in text ->
                 "Сегодня ${SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date())}."
             "помощь" in text || "что ты умеешь" in text ->
-                "Пока я умею распознавать речь, отвечать голосом и выполнять несколько простых локальных команд. Следующий этап — подключить локальную языковую модель."
+                "Пока я умею распознавать речь, анализировать на фото базовые объекты и текст, отвечать голосом и выполнять несколько простых локальных команд. Следующий этап — подключить локальную языковую и мультимодальную модели."
             "открой настройки" in text ->
                 "Команда получена. Управление приложениями добавим после настройки безопасных разрешений."
             "пока" in text || "до свидания" in text ->
@@ -91,9 +161,16 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 }
 
 @Composable
-private fun MonkInfinityScreen(onRecognized: (String) -> String) {
+private fun MonkInfinityScreen(
+    onRecognized: (String) -> String,
+    onAnalyzePhoto: (Uri, (String) -> Unit) -> Unit,
+    onSpeak: (String) -> Unit
+) {
+    val context = LocalContext.current
     var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
     var recognizedText by remember { mutableStateOf("Я слушаю. С чего начнём?") }
+    var isAnalyzing by remember { mutableStateOf(false) }
+
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -105,6 +182,21 @@ private fun MonkInfinityScreen(onRecognized: (String) -> String) {
             status = "ОЖИДАНИЕ КОМАНДЫ"
         }
     }
+    val photoLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            isAnalyzing = true
+            status = "MONK VISION АНАЛИЗИРУЕТ ФОТО"
+            onAnalyzePhoto(uri) { answer ->
+                recognizedText = answer
+                status = "АНАЛИЗ ЗАВЕРШЁН"
+                isAnalyzing = false
+                onSpeak(answer)
+            }
+        }
+    }
+
     val transition = rememberInfiniteTransition(label = "core")
     val pulse by transition.animateFloat(
         initialValue = 0.88f, targetValue = 1.08f,
@@ -127,20 +219,35 @@ private fun MonkInfinityScreen(onRecognized: (String) -> String) {
                 Text("INFINITY", color = Color(0xFF9B83FF), fontSize = 11.sp, letterSpacing = 5.sp)
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.size(270.dp)) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Canvas(Modifier.size(230.dp)) {
                     val c = center
                     val radius = size.minDimension * 0.29f * pulse
                     drawCircle(Brush.radialGradient(listOf(Color(0xAA8C55FF), Color(0x3344CFFF), Color.Transparent), c, radius * 1.8f), radius * 1.8f, c)
                     drawCircle(Color(0xFF9A63FF).copy(alpha = 0.75f), radius * 1.15f, c, style = Stroke(width = 2.dp.toPx()))
                     drawCircle(Color(0xFF42D9FF).copy(alpha = 0.8f), radius * 0.91f, c, style = Stroke(width = 3.dp.toPx()))
                     drawCircle(Brush.radialGradient(listOf(Color(0xFFE7D8FF), Color(0xFF8C4DFF), Color(0xFF183D76)), c, radius), radius * 0.72f, c)
-                    drawCircle(Color.White.copy(alpha = 0.55f), radius * 0.12f, c - Offset(radius * 0.22f, radius * 0.24f))
                 }
                 Spacer(Modifier.height(18.dp))
-                Text(status, color = Color(0xFF63DFFF), fontSize = 10.sp, letterSpacing = 3.sp, fontWeight = FontWeight.SemiBold)
+                Text(status, color = Color(0xFF63DFFF), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
-                Text(recognizedText, color = Color(0xFFE8E3F5), fontSize = 17.sp)
+                Surface(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp, max = 190.dp),
+                    color = Color(0x55221A38),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Text(
+                        recognizedText,
+                        modifier = Modifier.padding(14.dp),
+                        color = Color(0xFFE8E3F5),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    )
+                }
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -157,12 +264,21 @@ private fun MonkInfinityScreen(onRecognized: (String) -> String) {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7042C9)),
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.fillMaxWidth().height(58.dp)
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
                     Text("НАЧАТЬ ДИАЛОГ", letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.height(14.dp))
-                Text("VOICE  •  OFFLINE COMMANDS  •  LOCAL TTS", color = Color(0xFF77718D), fontSize = 9.sp, letterSpacing = 1.2.sp)
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { photoLauncher.launch("image/*") },
+                    enabled = !isAnalyzing,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                ) {
+                    Text(if (isAnalyzing) "АНАЛИЗИРУЮ ФОТО..." else "АНАЛИЗИРОВАТЬ ФОТО", letterSpacing = 1.3.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("VOICE  •  PHOTO VISION  •  LOCAL TTS", color = Color(0xFF77718D), fontSize = 9.sp, letterSpacing = 1.1.sp)
             }
         }
     }
