@@ -167,6 +167,16 @@ private fun MonkInfinityScreen(
     onSpeak: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var showCamera by remember { mutableStateOf(false) }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showCamera = true
+        } else {
+            status = "ДОСТУП К КАМЕРЕ НЕ РАЗРЕШЁН"
+        }
+    }
     var status by remember { mutableStateOf("СИСТЕМА ГОТОВА") }
     var recognizedText by remember { mutableStateOf("Я слушаю. С чего начнём?") }
     var isAnalyzing by remember { mutableStateOf(false) }
@@ -203,6 +213,24 @@ private fun MonkInfinityScreen(
         animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
         label = "pulse"
     )
+
+    if (showCamera) {
+        CameraVisionScreen(
+            onClose = { showCamera = false },
+            onPhotoCaptured = { uri ->
+                showCamera = false
+                isAnalyzing = true
+                status = "MONK VISION АНАЛИЗИРУЕТ ФОТО"
+                onAnalyzePhoto(uri) { answer ->
+                    recognizedText = answer
+                    status = "АНАЛИЗ ЗАВЕРШЁН"
+                    isAnalyzing = false
+                    onSpeak(answer)
+                }
+            }
+        )
+        return
+    }
 
     Box(
         modifier = Modifier.fillMaxSize().background(
@@ -269,6 +297,14 @@ private fun MonkInfinityScreen(
                     Text("НАЧАТЬ ДИАЛОГ", letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA) },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    Text("ОТКРЫТЬ КАМЕРУ", letterSpacing = 1.3.sp)
+                }
+                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { photoLauncher.launch("image/*") },
                     enabled = !isAnalyzing,
