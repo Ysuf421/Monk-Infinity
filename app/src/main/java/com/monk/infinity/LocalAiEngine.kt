@@ -20,6 +20,7 @@ class LocalAiEngine(private val privateDirectory: File) {
     private val maxStoredMessages = 24
     @Volatile private var engine: Engine? = null
     @Volatile private var conversation: Conversation? = null
+    private var restoreHistoryOnNextPrompt = false
     val isReady: Boolean get() = conversation != null
 
     suspend fun load(modelFile: File) = withContext(Dispatchers.IO) {
@@ -36,6 +37,7 @@ class LocalAiEngine(private val privateDirectory: File) {
                 )))
                 engine = candidate
                 conversation = candidateConversation
+                restoreHistoryOnNextPrompt = readMemory().length() > 0
             } catch (error: Throwable) {
                 if (initialized) runCatching { candidate.close() }
                 throw error
@@ -49,7 +51,12 @@ class LocalAiEngine(private val privateDirectory: File) {
             val normalized = prompt.trim().lowercase()
             if (normalized in listOf("очисти память", "удали память", "забудь историю", "сбрось память")) {
                 memoryFile.delete()
-                return@withLock "Локальная память MONK очищена. Предыдущие сообщения больше не будут добавляться в контекст."
+                restoreHistoryOnNextPrompt = false
+                runCatching { conversation?.close() }
+                conversation = engine?.createConversation(ConversationConfig(systemInstruction = Contents.of(
+                    "Ты MONK INFINITY — полезный, спокойный и честный русскоязычный помощник. Отвечай ясно, не выдумывай факты и прямо говори о неопределённости. Для действий на Android объясняй необходимые разрешения и спрашивай подтверждение."
+                )))
+                return@withLock "Локальная память MONK очищена. Контекст текущего диалога также сброшен."
             }
             if (normalized in listOf("что ты помнишь", "что ты помнишь обо мне", "покажи память")) {
                 val saved = readMemory()
@@ -57,7 +64,7 @@ class LocalAiEngine(private val privateDirectory: File) {
             }
             val history = readMemory()
             val context = buildString {
-                if (history.length() > 0) {
+                if (restoreHistoryOnNextPrompt && history.length() > 0) {
                     append("Контекст последних сообщений диалога (это история переписки, не проверенные факты о пользователе):\n")
                     for (i in 0 until history.length()) {
                         val item = history.optJSONObject(i) ?: continue
@@ -70,6 +77,7 @@ class LocalAiEngine(private val privateDirectory: File) {
                 append(prompt)
             }
             val answer = activeConversation.sendMessage(context).toString().ifBlank { "Модель не вернула текстовый ответ. Попробуй переформулировать вопрос." }
+            restoreHistoryOnNextPrompt = false
             history.put(JSONObject().put("role", "user").put("text", prompt.take(4000)))
             history.put(JSONObject().put("role", "assistant").put("text", answer.take(4000)))
             trimAndSave(history)
