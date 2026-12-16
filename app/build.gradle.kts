@@ -54,7 +54,10 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.6.2")
     implementation("androidx.camera:camera-lifecycle:1.6.2")
     implementation("androidx.camera:camera-view:1.6.2")
-    // On-device generative AI runtime (model file is imported separately by the user).\n    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")\n    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")\n    // On-device image understanding: general labels + text extraction.
+    // On-device generative AI runtime (model file is imported separately by the user).
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // On-device image understanding: general labels + text extraction.
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
